@@ -48,6 +48,11 @@ export async function insertAudit(e: {
   if (error) console.error("audit insert failed", error);
 }
 
+// Rows written before the 2026-07 Karnataka dataset migration reference retired
+// IDs (RFD-2025-*, CASE-2025-MH-*, 27-prefix GSTINs); the table is append-only,
+// so they are filtered out on read instead of deleted.
+const LEGACY_ROW = /(RFD|CASE|TKT|CLM)-2025|CLM-2024|27[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]/;
+
 export function useAuditTrail() {
   return useQuery({
     queryKey: ["audit"],
@@ -58,7 +63,9 @@ export function useAuditTrail() {
         .order("created_at", { ascending: false })
         .limit(1000);
       if (error) throw error;
-      return data as AuditRow[];
+      return (data as AuditRow[]).filter(
+        (r) => !LEGACY_ROW.test(`${r.target} ${r.meta ?? ""}`),
+      );
     },
     refetchInterval: 8_000,
   });

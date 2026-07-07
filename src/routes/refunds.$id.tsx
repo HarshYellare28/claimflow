@@ -19,6 +19,18 @@ function RefundDetail() {
   if (!refund) return <div className="p-6 text-sm text-muted-foreground">Refund not found.</div>;
   const e = entityByGstin(refund.gstin);
 
+  const toggleChecklistItem = (itemId: string) => {
+    const latest = useApp.getState().refunds.find((r) => r.id === refund.id);
+    const item = latest?.checklist.find((c) => c.id === itemId);
+    if (!latest || !item) return;
+    updateRefund(refund.id, {
+      checklist: latest.checklist.map((c) => (c.id === itemId ? { ...c, done: !c.done } : c)),
+    });
+    if (!item.done) {
+      addAudit({ actor: uid, action: "REFUND_CHECK_CLEARED", target: refund.id, targetType: "REFUND", meta: item.label });
+    }
+  };
+
   const sanction = () => {
     const pending = refund.checklist.filter((c) => !c.done);
     if (pending.length > 0) {
@@ -63,21 +75,27 @@ function RefundDetail() {
           </div>
           <ul className="divide-y divide-border/60">
             {refund.checklist.map((c) => (
-              <li key={c.id} className="flex items-center justify-between px-4 py-2.5 text-[13px]">
-                <span className="flex items-center gap-2">
-                  <span
-                    className={
-                      "grid h-4 w-4 place-items-center rounded-full border " +
-                      (c.done ? "border-emerald-600 bg-emerald-600 text-white" : "border-muted-foreground/40")
-                    }
-                  >
-                    {c.done ? <Check className="h-2.5 w-2.5" /> : null}
+              <li key={c.id}>
+                <button
+                  onClick={() => toggleChecklistItem(c.id)}
+                  className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[13px] hover:bg-accent/40"
+                  title={c.done ? "Click to reopen" : "Click to mark verified"}
+                >
+                  <span className="flex items-center gap-2">
+                    <span
+                      className={
+                        "grid h-4 w-4 place-items-center rounded-full border " +
+                        (c.done ? "border-emerald-600 bg-emerald-600 text-white" : "border-muted-foreground/40")
+                      }
+                    >
+                      {c.done ? <Check className="h-2.5 w-2.5" /> : null}
+                    </span>
+                    {c.label}
                   </span>
-                  {c.label}
-                </span>
-                <span className={c.done ? "text-emerald-700" : "text-amber-700"}>
-                  {c.done ? "Cleared" : "Pending"}
-                </span>
+                  <span className={c.done ? "text-emerald-700" : "text-amber-700"}>
+                    {c.done ? "Cleared" : "Pending"}
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
